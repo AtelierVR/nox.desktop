@@ -12,15 +12,14 @@ using Nox.CCK.Mods.Events;
 using Nox.CCK.Network.Assets;
 using Nox.CCK.Utils;
 using Nox.Desktop.Runtime;
+using Nox.Network.Assets;
 using Nox.Users;
 using UnityEngine;
 using UnityEngine.Events;
 using Logger = Nox.CCK.Utils.Logger;
 
-namespace Nox.Desktop.Connectors
-{
-	public class AvatarLoaderConnector : MonoBehaviour
-	{
+namespace Nox.Desktop.Connectors {
+	public class AvatarLoaderConnector : MonoBehaviour {
 		public DesktopController Controller;
 
 		/// <summary>
@@ -75,8 +74,10 @@ namespace Nox.Desktop.Connectors
 		}
 
 		public void LoadAvatarFromUser(ICurrentUser user) {
-			if (user?.Avatar.IsValid() != true)
+			if (user?.Avatar.IsValid() != true) {
+				LoadSavedAvatar();
 				return;
+			}
 
 			// A user update (presence, display, ...) must not reload the avatar when the announced
 			// identifier is already the one loaded.
@@ -84,6 +85,27 @@ namespace Nox.Desktop.Connectors
 				return;
 
 			SetAvatar(user.Avatar).Forget();
+		}
+
+		/// <summary>
+		/// Avatar kept in the configuration by the avatar mod: without a session there is no account to read,
+		/// and the local player would otherwise keep the loading avatar.
+		/// </summary>
+		private void LoadSavedAvatar() {
+			var config = Config.Load();
+			var raw = config.Get<string>(new[] { "avatar", "id" });
+
+			if (string.IsNullOrEmpty(raw))
+				return;
+
+			var identifier = Identifier.Parse(raw);
+			if (!identifier.IsValid())
+				return;
+
+			if (_runtime != null && identifier.Equals(_runtime.Identifier))
+				return;
+
+			SetAvatar(identifier, cachedHash: config.Get<string>(new[] { "avatar", "hash" })).Forget();
 		}
 
 		public async UniTask<bool> SetAvatar(IRuntimeAvatar runtime) {
@@ -188,8 +210,12 @@ namespace Nox.Desktop.Connectors
 			return true;
 		}
 
-		public async UniTask<IRuntimeAvatar> SetAvatar(Identifier identifier, Action<string, float> onProgress = null, bool forceReload = false)
-		{
+		public async UniTask<IRuntimeAvatar> SetAvatar(
+			Identifier identifier,
+			Action<string, float> onProgress = null,
+			bool forceReload = false,
+			string cachedHash = null
+		) {
 			Logger.LogDebug($"Loading avatar for identifier {identifier.ToString() ?? "null"}");
 
 			if (!this || !gameObject)
@@ -199,8 +225,7 @@ namespace Nox.Desktop.Connectors
 				? session.LocalPlayer as ILocalPlayerAvatar
 				: null;
 
-			if (!identifier.IsValid())
-			{
+			if (!identifier.IsValid()) {
 				Logger.LogWarning($"Invalid avatar identifier: {identifier.ToString() ?? "null"}");
 				if (playerAvatar != null)
 					await playerAvatar.OnAvatarFailed(new NullReferenceException("Invalid avatar identifier"));
@@ -208,8 +233,9 @@ namespace Nox.Desktop.Connectors
 			}
 
 			// _runtime est null tant qu'aucun avatar n'a été chargé (proxy fraîchement créé).
-			if (!forceReload && _runtime != null && _runtime.Arguments.ContainsKey("error") && identifier.Equals(_runtime.Identifier))
-			{
+			if (!forceReload && _runtime != null
+				&& _runtime.Arguments.ContainsKey("error")
+				&& identifier.Equals(_runtime.Identifier)) {
 				Logger.LogDebug("Avatar identifier matches current avatar, no need to load.");
 				if (playerAvatar != null)
 					await playerAvatar.OnAvatarReady();
@@ -219,27 +245,32 @@ namespace Nox.Desktop.Connectors
 			_context?.Cancel();
 			_context = new CancellationTokenSource();
 
-			var asset = await Client.AvatarAPI.ResolveBundle(identifier, _context.Token);
+			var hash = cachedHash != null && Client.AvatarAPI.HasInCache(cachedHash)
+				? cachedHash
+				: null;
+			IAssetFile asset = null;
 
-			if (_context.IsCancellationRequested)
-				return null;
+			if (hash == null) {
+				asset = await Client.AvatarAPI.ResolveBundle(identifier, _context.Token);
 
-			if (asset == null)
-			{
-				Logger.LogWarning($"Avatar asset not found for identifier {identifier.ToString()}");
-				var err = await Client.AvatarAPI.LoadError(_parameters);
-				err.Identifier = identifier;
-				err.Arguments.Add("error", new[] { "asset_not_found" });
-				await SetAvatar(err);
-				if (playerAvatar != null)
-					await playerAvatar.OnAvatarFailed(new NullReferenceException("Avatar asset not found"));
-				return null;
+				if (_context.IsCancellationRequested)
+					return null;
+
+				if (asset == null) {
+					Logger.LogWarning($"Avatar asset not found for identifier {identifier.ToString()}");
+					var err = await Client.AvatarAPI.LoadError(_parameters);
+					err.Identifier = identifier;
+					err.Arguments.Add("error", new[] { "asset_not_found" });
+					await SetAvatar(err);
+					if (playerAvatar != null)
+						await playerAvatar.OnAvatarFailed(new NullReferenceException("Avatar asset not found"));
+					return null;
+				}
+
+				hash = asset.CacheKey();
 			}
 
-			var hash = asset.CacheKey();
-
-			if (!Client.AvatarAPI.HasInCache(hash))
-			{
+			if (!Client.AvatarAPI.HasInCache(hash)) {
 				var download = Client.AvatarAPI.DownloadToCache(
 					new IdentifierCache(identifier, asset),
 					progress: p => onProgress?.Invoke($"Downloading avatar {identifier.ToString()}", p),
@@ -259,8 +290,7 @@ namespace Nox.Desktop.Connectors
 			if (_context.IsCancellationRequested)
 				return null;
 
-			if (avatar == null && Client.AvatarAPI.HasInCache(hash))
-			{
+			if (avatar == null && asset != null && Client.AvatarAPI.HasInCache(hash)) {
 				Logger.LogWarning($"Corrupt cache entry for avatar {identifier.ToString()}, re-downloading...");
 				Client.AvatarAPI.RemoveFromCache(hash);
 				var reDownload = Client.AvatarAPI.DownloadToCache(
@@ -281,8 +311,7 @@ namespace Nox.Desktop.Connectors
 					return null;
 			}
 
-			if (avatar == null)
-			{
+			if (avatar == null) {
 				Logger.LogError($"Failed to load avatar from cache for identifier {identifier.ToString()}");
 				var err = await Client.AvatarAPI.LoadError(_parameters);
 				err.Identifier = identifier;
@@ -295,7 +324,7 @@ namespace Nox.Desktop.Connectors
 
 			Logger.LogDebug($"Avatar loaded: {identifier.ToString()}");
 			avatar.Identifier = identifier;
-			avatar.Owner      = Client.UserAPI?.Current?.Identifier
+			avatar.Owner = Client.UserAPI?.Current?.Identifier
 				?? Identifier.Invalid;
 			await SetAvatar(avatar);
 			if (playerAvatar != null)
@@ -303,11 +332,9 @@ namespace Nox.Desktop.Connectors
 			return avatar;
 		}
 
-		public async UniTask<IRuntimeAvatar> ReloadAvatar(Action<string, float> onProgress = null)
-		{
+		public async UniTask<IRuntimeAvatar> ReloadAvatar(Action<string, float> onProgress = null) {
 			var identifier = _runtime?.Identifier ?? Identifier.Invalid;
-			if (!identifier.IsValid())
-			{
+			if (!identifier.IsValid()) {
 				Logger.LogWarning("Cannot reload avatar: current avatar identifier is invalid.");
 				return null;
 			}
