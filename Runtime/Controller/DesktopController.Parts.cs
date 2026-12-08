@@ -23,7 +23,7 @@ namespace Nox.Desktop.Runtime {
 		/// <summary>Colliders of the body: the capsule and the extras of the player (avatar parts, worn props).</summary>
 		public IReadOnlyList<Collider> GetColliders()
 			=> player
-				? player.BodyColliders 
+				? player.BodyColliders
 				: Array.Empty<Collider>();
 
 		/// <summary>Invoked when the body of the player gained or lost a collider.</summary>
@@ -104,16 +104,18 @@ namespace Nox.Desktop.Runtime {
 			};
 
 		IReadOnlyDictionary<ushort, TransformObject> IController.GetParts()
-			=> Parts
-				.ToDictionary(
-					p => p.Key,
-					p => {
-						var rb = p.Value.GetComponent<Rigidbody>();
-						return p.Key == EntityRig.Head.ToIndex()
-							? HeadPart(p.Value)
-							: new TransformObject(p.Value, rb);
-					}
-				);
+			=> this.IsDestroyed()
+				? new Dictionary<ushort, TransformObject>()
+				: Parts
+					.ToDictionary(
+						p => p.Key,
+						p => {
+							var rb = p.Value.GetComponent<Rigidbody>();
+							return p.Key == EntityRig.Head.ToIndex()
+								? HeadPart(p.Value)
+								: new TransformObject(p.Value, rb);
+						}
+					);
 
 		public bool TryGetPart(ushort index, out TransformObject tr) {
 			if (!Parts.TryGetValue(index, out var part)) {

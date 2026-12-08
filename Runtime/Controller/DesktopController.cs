@@ -148,15 +148,19 @@ namespace Nox.Desktop.Runtime {
 		/// persist while it is disposed, and that write must end before the mods (and their table) go away.
 		/// </summary>
 		public UniTask Dispose() {
+			if (this.IsDestroyed())
+				return UniTask.CompletedTask;
+
 			DisposeNameplate();
 			DisposeEyes();
-			Menu.Dispose();
+
+			if (Menu)
+				Menu.Dispose();
 
 			var avatar = avatarLoader != null
 				? avatarLoader.Dispose()
 				: UniTask.CompletedTask;
 
-			// Deferred: the avatar is a child of this object and finishes its write on this frame.
 			gameObject.Destroy();
 
 			return avatar;

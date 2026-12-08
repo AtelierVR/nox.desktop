@@ -39,18 +39,18 @@ namespace Nox.Desktop.Connectors {
 
 		// Private fields
 		private float verticalRotation;
-		private bool  jumpPressed;
-		private bool  sprintPressed;
-		private bool  menuPressed;
+		private bool jumpPressed;
+		private bool sprintPressed;
+		private bool menuPressed;
 
 		// Auto jump state variables
-		private bool  isAutoJumping;
-		private bool  wasGrounded = true;
+		private bool isAutoJumping;
+		private bool wasGrounded = true;
 		private float autoJumpTimer;
 
 		// Double jump to fly variables
 		private float lastJumpTime;
-		private int   jumpCount;
+		private int jumpCount;
 
 		public bool canInput = true;
 
@@ -90,6 +90,15 @@ namespace Nox.Desktop.Connectors {
 
 		private void Update() {
 			if (!player) return;
+
+			DesktopInput.SetFocused(Application.isFocused);
+
+#if UNITY_EDITOR
+			var mouse = Mouse.current;
+			if (CanPlay && Cursor.lockState != CursorLockMode.Locked
+				&& mouse != null && mouse.leftButton.wasPressedThisFrame)
+				Cursor.lockState = CursorLockMode.Locked;
+#endif
 
 			HandleMouseLook();
 			HandleJumpInput();
@@ -149,9 +158,9 @@ namespace Nox.Desktop.Connectors {
 
 			// Apply vertical rotation to camera
 			if (Mathf.Abs(mouseDelta.y) > 0) {
-				verticalRotation                          -= mouseDelta.y;
-				verticalRotation                          =  Mathf.Clamp(verticalRotation, -maxLookAngle, maxLookAngle);
-				player.headCamera.transform.localRotation =  Quaternion.Euler(verticalRotation, 0, 0);
+				verticalRotation -= mouseDelta.y;
+				verticalRotation = Mathf.Clamp(verticalRotation, -maxLookAngle, maxLookAngle);
+				player.headCamera.transform.localRotation = Quaternion.Euler(verticalRotation, 0, 0);
 			}
 		}
 
@@ -160,8 +169,7 @@ namespace Nox.Desktop.Connectors {
 			if (!CanPlay) return;
 
 			var jumpCurrentlyPressed = Keybindings.IsPressed("jump");
-			var isGrounded           = player.IsGrounded(); // Assuming this method exists
-			// Start auto jumping when jump key is first pressed
+			var isGrounded = player.IsGrounded();
 			if (jumpCurrentlyPressed && !jumpPressed) {
 				if (enableDoubleJumpToFly) {
 					var timeSinceLastJump = Time.time - lastJumpTime;
@@ -171,11 +179,11 @@ namespace Nox.Desktop.Connectors {
 						if (jumpCount == 1 && timeSinceLastJump <= doubleJumpWindow) {
 							// Double jump while flying - disable flying
 							player.ToggleFlying();
-							jumpCount     = 0;
+							jumpCount = 0;
 							isAutoJumping = false;
 						} else {
 							// First jump while flying - just track it
-							jumpCount    = 1;
+							jumpCount = 1;
 							lastJumpTime = Time.time;
 						}
 					} else {
@@ -183,14 +191,14 @@ namespace Nox.Desktop.Connectors {
 						if (jumpCount == 0 || (isGrounded && timeSinceLastJump > doubleJumpWindow)) {
 							// First jump or grounded reset
 							player.Jump();
-							jumpCount     = 1;
-							lastJumpTime  = Time.time;
+							jumpCount = 1;
+							lastJumpTime = Time.time;
 							isAutoJumping = true;
 							autoJumpTimer = 0f;
 						} else if (jumpCount == 1 && timeSinceLastJump <= doubleJumpWindow && !isGrounded) {
 							// Second jump within window while in air - enable flying
 							player.ToggleFlying();
-							jumpCount     = 2;
+							jumpCount = 2;
 							isAutoJumping = false; // Stop auto jumping when flying
 						}
 					}
@@ -278,9 +286,10 @@ namespace Nox.Desktop.Connectors {
 		private void OnApplicationFocus(bool hasFocus) {
 			DesktopInput.SetFocused(hasFocus);
 
-			// Re-lock cursor when application gains focus, but only if no menu is open
+#if !UNITY_EDITOR
 			if (hasFocus && CanPlay)
 				Cursor.lockState = CursorLockMode.Locked;
+#endif
 		}
 	}
 }

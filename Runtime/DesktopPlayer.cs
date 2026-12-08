@@ -556,6 +556,8 @@ namespace Nox.Desktop.Runtime {
 		}
 
 		public float Height
-			=> bodyCollider.height * transform.lossyScale.y;
+			=> bodyCollider
+				? bodyCollider.height * transform.lossyScale.y
+				: 0f;
 	}
 }
