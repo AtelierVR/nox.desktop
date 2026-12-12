@@ -45,8 +45,8 @@ namespace Nox.Desktop.Runtime.Interaction {
 	[DisallowMultipleComponent]
 	public class DesktopInteractor : MonoBehaviour, IGrabber, IGrabberBody, IGrabberRenderPose {
 		[Header("Ray")]
-		[SerializeField, Tooltip("Camera the ray is cast from. Wired on the prefab; falls back to Camera.main when empty.")]
-		private Camera view;
+		[SerializeField, Tooltip("Camera the ray is cast from. Wired on the prefab; falls back to UnityEngine.Camera.main when empty.")]
+		private UnityEngine.Camera view;
 
 		[SerializeField, Tooltip("Layers the ray can grab.")]
 		private LayerMask layers = ~0;
@@ -116,7 +116,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 		private bool _keepsDistance;
 
 		/// <summary>Camera the ray is cast from.</summary>
-		public Camera View {
+		public UnityEngine.Camera View {
 			get {
 				if (!view)
 					view = ResolveCamera();
@@ -226,13 +226,13 @@ namespace Nox.Desktop.Runtime.Interaction {
 		/// <summary>Binds the desktop player that owns this interactor, so it follows the body and the view it drives.</summary>
 		public void Bind(DesktopPlayer owner) {
 			if (_owner && _owner != owner)
-				_owner.ViewPlaced -= OnViewPlaced;
+				_owner.ViewPlaced.RemoveListener(OnViewPlaced);
 
 			_owner = owner;
 
 			if (_owner && isActiveAndEnabled) {
-				_owner.ViewPlaced -= OnViewPlaced;
-				_owner.ViewPlaced += OnViewPlaced;
+				_owner.ViewPlaced.RemoveListener(OnViewPlaced);
+				_owner.ViewPlaced.AddListener(OnViewPlaced);
 			}
 		}
 
@@ -245,9 +245,9 @@ namespace Nox.Desktop.Runtime.Interaction {
 				? _owner.BodyColliders
 				: bodyColliders;
 
-		private Camera ResolveCamera() {
+		private UnityEngine.Camera ResolveCamera() {
 			if (!view)
-				view = Camera.main;
+				view = UnityEngine.Camera.main;
 
 			return view;
 		}
@@ -261,7 +261,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 
 		private void OnDisable() {
 			if (_owner)
-				_owner.ViewPlaced -= OnViewPlaced;
+				_owner.ViewPlaced.RemoveListener(OnViewPlaced);
 
 			ClearHighlight();
 			Release();
@@ -269,8 +269,8 @@ namespace Nox.Desktop.Runtime.Interaction {
 
 		private void OnEnable() {
 			if (_owner) {
-				_owner.ViewPlaced -= OnViewPlaced;
-				_owner.ViewPlaced += OnViewPlaced;
+				_owner.ViewPlaced.RemoveListener(OnViewPlaced);
+				_owner.ViewPlaced.AddListener(OnViewPlaced);
 			}
 		}
 
@@ -382,7 +382,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 		}
 
 		/// <summary>Casts the ray from the view and remembers what it is over.</summary>
-		private void Hover(Camera camera) {
+		private void Hover(UnityEngine.Camera camera) {
 			_hover = null;
 
 			var ray = new Ray(camera.transform.position, camera.transform.forward);
@@ -399,7 +399,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 		}
 
 		/// <summary>Starts carrying the hovered object, then brings it in front of the player (see the pull mode).</summary>
-		private void TryGrab(Camera camera) {
+		private void TryGrab(UnityEngine.Camera camera) {
 			var target = _hover;
 
 			// The hover of this frame already asked the object whether it can be taken, and cast the ray.
@@ -444,7 +444,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 		}
 
 		/// <summary>Moves the carried object along the ray (wheel changes the distance).</summary>
-		private void UpdateGrabPoint(Camera camera, Mouse mouse) {
+		private void UpdateGrabPoint(UnityEngine.Camera camera, Mouse mouse) {
 			if (scrollAdjustDistance) {
 				var scroll = mouse.scroll.ReadValue().y;
 				if (Mathf.Abs(scroll) > 0.01f) {
@@ -463,7 +463,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 		}
 
 		/// <summary>Puts the grab point on the ray of the view, at the current distance.</summary>
-		private void PlaceGrabPoint(Camera camera) {
+		private void PlaceGrabPoint(UnityEngine.Camera camera) {
 			var ray = new Ray(camera.transform.position, camera.transform.forward);
 
 			_grabPoint.SetPositionAndRotation(ray.GetPoint(_distance), camera.transform.rotation);

@@ -30,10 +30,10 @@ namespace Nox.Desktop.Runtime.Interaction {
 		private float _pendingScroll;
 		private float _holdMinDistance;
 
-		public Camera View {
+		public UnityEngine.Camera View {
 			get {
 				if (!ray.view)
-					ray.view = Camera.main;
+					ray.view = UnityEngine.Camera.main;
 
 				return ray.view;
 			}
@@ -73,12 +73,12 @@ namespace Nox.Desktop.Runtime.Interaction {
 
 		public void Bind(DesktopPlayer owner) {
 			if (_owner != null)
-				_owner.ViewPlaced -= OnViewPlaced;
+				_owner.ViewPlaced.RemoveListener(OnViewPlaced);
 
 			_owner = owner;
 
 			if (_owner != null && isActiveAndEnabled)
-				_owner.ViewPlaced += OnViewPlaced;
+				_owner.ViewPlaced.AddListener(OnViewPlaced);
 		}
 
 		protected override void Awake() {
@@ -98,17 +98,17 @@ namespace Nox.Desktop.Runtime.Interaction {
 
 		private void OnEnable() {
 			if (_owner != null)
-				_owner.ViewPlaced += OnViewPlaced;
+				_owner.ViewPlaced.AddListener(OnViewPlaced);
 		}
 
 		private void OnDisable() {
 			if (_owner != null)
-				_owner.ViewPlaced -= OnViewPlaced;
+				_owner.ViewPlaced.RemoveListener(OnViewPlaced);
 		}
 
 		private void OnDestroy() {
 			if (_owner != null)
-				_owner.ViewPlaced -= OnViewPlaced;
+				_owner.ViewPlaced.RemoveListener(OnViewPlaced);
 
 			if (_rayPoint)
 				Destroy(_rayPoint.gameObject);

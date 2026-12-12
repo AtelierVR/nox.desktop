@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Nox.Desktop.Runtime.Interaction {
 	[Serializable]
 	public struct DesktopRay {
-		public Camera view;
+		public UnityEngine.Camera view;
 		public LayerMask layers;
 		public float max;
 		public float min;

@@ -12,7 +12,7 @@ namespace Nox.Desktop.Runtime {
 	[RequireComponent(typeof(Rigidbody)), RequireComponent(typeof(CapsuleCollider))]
 	public class DesktopPlayer : MonoBehaviour {
 		[Header("Desktop Player")]
-		public Camera headCamera;
+		public UnityEngine.Camera headCamera;
 
 		public Transform forwardFollow;
 		public CapsuleCollider bodyCollider;
@@ -61,14 +61,14 @@ namespace Nox.Desktop.Runtime {
 		/// moves it onto its eyes after <c>LateUpdate</c>, so anything aiming with the camera listens to this
 		/// instead of walking the render pipeline.
 		/// </summary>
-		internal event Action ViewPlaced;
+		internal readonly UnityEvent ViewPlaced = new();
 
 		/// <summary>Whether a connector places the view camera at render time (see <see cref="ViewPlaced"/>).</summary>
 		internal bool HasViewSync { get; set; }
 
 		/// <summary>Tells the listeners that the pose of the view camera is final for this frame.</summary>
 		internal void NotifyViewPlaced()
-			=> ViewPlaced?.Invoke();
+			=> ViewPlaced.Invoke();
 
 		/// <summary>Smallest speed change that makes the player announce its velocity, in m/s.</summary>
 		private const float NotifyVelocity = 0.01f;
@@ -387,97 +387,123 @@ namespace Nox.Desktop.Runtime {
 
 		protected virtual void Ground() {
 			_isGrounded = false;
-			_lastGroundHit = new RaycastHit();
+			_lastGroundHit = default;
 
-			if (!_tempDisableGrounding && useGrounding && !_isFlying) {
-				float highestPoint = -1;
-				var scale = transform.lossyScale.x > transform.lossyScale.z ? transform.lossyScale.x : transform.lossyScale.z;
+			if (_tempDisableGrounding || !useGrounding || _isFlying)
+				return;
 
-				var point1 = scale * bodyCollider.center
-					+ transform.position
-					+ scale * bodyCollider.height / 2f * -Vector3.up
-					+ (maxStepHeight + scale * bodyCollider.radius * 2) * Vector3.up;
-				var point2 = scale * bodyCollider.center
-					+ transform.position
-					+ (scale * bodyCollider.height / 2f + groundingPenetrationOffset) * -Vector3.up;
+			var trPosition = transform.position;
+			var lossyScale = transform.lossyScale;
+			var scale = lossyScale.x > lossyScale.z ? lossyScale.x : lossyScale.z;
 
-				var radius = scale * bodyCollider.radius * 2 + Physics.defaultContactOffset * 2;
-				var hitCount = Physics.SphereCastNonAlloc(point1, radius, -Vector3.up, hitsNonAlloc, Vector3.Distance(point1, point2) + scale * bodyCollider.radius * 4, groundLayerMask, QueryTriggerInteraction.Ignore);
+			var point1 = scale * bodyCollider.center
+				+ trPosition
+				+ scale * bodyCollider.height / 2f * -Vector3.up
+				+ (maxStepHeight + scale * bodyCollider.radius * 2) * Vector3.up;
+			var point2 = scale * bodyCollider.center
+				+ trPosition
+				+ (scale * bodyCollider.height / 2f + groundingPenetrationOffset) * -Vector3.up;
 
-				CheckGroundHits();
+			var castDistance = Vector3.Distance(point1, point2) + scale * bodyCollider.radius * 4;
+			var radius       = scale * bodyCollider.radius * 2 + Physics.defaultContactOffset * 2;
+			var hitCount     = Physics.SphereCastNonAlloc(point1, radius, -Vector3.up, hitsNonAlloc, castDistance, groundLayerMask, QueryTriggerInteraction.Ignore);
 
-				if (!_isGrounded && hitCount > 0) {
-					radius = scale * bodyCollider.radius;
-					hitCount = Physics.SphereCastNonAlloc(point1, radius, -Vector3.up, hitsNonAlloc, Vector3.Distance(point1, point2) + scale * bodyCollider.radius * 4, groundLayerMask, QueryTriggerInteraction.Ignore);
-					CheckGroundHits();
-				}
-
-				void CheckGroundHits() {
-					for (var i = 0; i < hitCount; i++) {
-						var hit = hitsNonAlloc[i];
-
-						if (hit.collider != bodyCollider && hit.collider.attachedRigidbody != body)
-							if (hit.point.y >= point2.y && hit.point.y <= point2.y + maxStepHeight + groundingPenetrationOffset) {
-								var stepAngle = Vector3.Angle(hit.normal, Vector3.up);
-								var dist = hit.point.y - transform.position.y;
-
-								if (stepAngle < maxStepAngle && dist > highestPoint) {
-									_isGrounded = true;
-									highestPoint = dist;
-									_lastGroundHit = hit;
-								}
-							}
-					}
-				}
-
-				if (_isGrounded) {
-					body.linearVelocity = new Vector3(body.linearVelocity.x, 0, body.linearVelocity.z);
-
-					body.position = new Vector3(body.position.x, _lastGroundHit.point.y, body.position.z);
-					transform.position = body.position;
-				}
-
-				body.useGravity = !_isGrounded;
+			if (!TryFindGroundHit(hitCount, point2.y, trPosition.y, out var best) && hitCount > 0) {
+				radius   = scale * bodyCollider.radius;
+				hitCount = Physics.SphereCastNonAlloc(point1, radius, -Vector3.up, hitsNonAlloc, castDistance, groundLayerMask, QueryTriggerInteraction.Ignore);
+				TryFindGroundHit(hitCount, point2.y, trPosition.y, out best);
 			}
+
+			_lastGroundHit = best;
+			_isGrounded    = best.collider != null;
+
+			if (!_isGrounded) {
+				body.useGravity = true;
+				return;
+			}
+
+			body.linearVelocity = new Vector3(body.linearVelocity.x, 0, body.linearVelocity.z);
+
+			var bodyPosition = body.position;
+			bodyPosition.y     = _lastGroundHit.point.y;
+			body.position      = bodyPosition;
+			transform.position = bodyPosition;
+
+			body.useGravity = false;
+		}
+
+		/// <summary>
+		/// Meilleur appui parmi les <paramref name="hitCount"/> premiers <see cref="hitsNonAlloc"/> :
+		/// les tests de structure (fenêtre verticale, pente sur <c>normal.y</c>) passent avant toute
+		/// lecture marshallée (<c>collider</c>, <c>attachedRigidbody</c>), qui coûtait à elle seule
+		/// ~0.3 ms par frame.
+		/// </summary>
+		private bool TryFindGroundHit(int hitCount, float minY, float positionY, out RaycastHit best) {
+			var maxY             = minY + maxStepHeight + groundingPenetrationOffset;
+			var cosMaxStepAngle  = Mathf.Cos(maxStepAngle * Mathf.Deg2Rad);
+			var bestDistance     = -1f;
+
+			best = default;
+
+			for (var i = 0; i < hitCount; i++) {
+				var hit = hitsNonAlloc[i];
+
+				if (hit.point.y < minY || hit.point.y > maxY)
+					continue;
+
+				if (hit.normal.y <= cosMaxStepAngle)
+					continue;
+
+				var hitCollider = hit.collider;
+				if (hitCollider == bodyCollider || hitCollider.attachedRigidbody == body)
+					continue;
+
+				var distance = hit.point.y - positionY;
+				if (distance <= bestDistance)
+					continue;
+
+				bestDistance = distance;
+				best         = hit;
+			}
+
+			return best.collider != null;
 		}
 
 		protected virtual void CheckGroundWhileFlying() {
 			_isGroundedWhileFlying = false;
-			_lastFlyingGroundHit = new RaycastHit();
+			_lastFlyingGroundHit = default;
 
-			if (!_tempDisableGrounding && useGrounding) {
-				float highestPoint = -1;
-				var scale = transform.lossyScale.x > transform.lossyScale.z
-					? transform.lossyScale.x
-					: transform.lossyScale.z;
+			if (_tempDisableGrounding || !useGrounding)
+				return;
 
-				var point1 = scale * bodyCollider.center
-					+ transform.position
-					+ scale * bodyCollider.height / 2f * -Vector3.up
-					+ (maxStepHeight + scale * bodyCollider.radius * 2) * Vector3.up;
-				var point2 = scale * bodyCollider.center
-					+ transform.position
-					+ (scale * bodyCollider.height / 2f + groundingPenetrationOffset) * -Vector3.up;
+			var trPosition = transform.position;
+			var lossyScale = transform.lossyScale;
+			var scale      = lossyScale.x > lossyScale.z
+				? lossyScale.x
+				: lossyScale.z;
 
-				var radius = scale * bodyCollider.radius;
-				var hitCount = Physics.SphereCastNonAlloc(point1, radius, -Vector3.up, hitsNonAlloc, Vector3.Distance(point1, point2) + scale * bodyCollider.radius * 4, groundLayerMask, QueryTriggerInteraction.Ignore);
+			var point1 = scale * bodyCollider.center
+				+ trPosition
+				+ scale * bodyCollider.height / 2f * -Vector3.up
+				+ (maxStepHeight + scale * bodyCollider.radius * 2) * Vector3.up;
+			var point2 = scale * bodyCollider.center
+				+ trPosition
+				+ (scale * bodyCollider.height / 2f + groundingPenetrationOffset) * -Vector3.up;
 
-				for (var i = 0; i < hitCount; i++) {
-					var hit = hitsNonAlloc[i];
+			var castDistance = Vector3.Distance(point1, point2) + scale * bodyCollider.radius * 4;
+			var radius       = scale * bodyCollider.radius;
+			var hitCount     = Physics.SphereCastNonAlloc(
+				point1, radius,
+				-Vector3.up, hitsNonAlloc,
+				castDistance, groundLayerMask,
+				QueryTriggerInteraction.Ignore
+			);
 
-					if (hit.collider != bodyCollider && hit.collider.attachedRigidbody != body)
-						if (hit.point.y >= point2.y && hit.point.y <= point2.y + maxStepHeight + groundingPenetrationOffset) {
-							var stepAngle = Vector3.Angle(hit.normal, Vector3.up);
-							var dist = hit.point.y - transform.position.y;
+			if (!TryFindGroundHit(hitCount, point2.y, trPosition.y, out var best))
+				return;
 
-							if (stepAngle < maxStepAngle && dist > highestPoint) {
-								_isGroundedWhileFlying = true;
-								highestPoint = dist;
-								_lastFlyingGroundHit = hit;
-							}
-						}
-				}
-			}
+			_isGroundedWhileFlying = true;
+			_lastFlyingGroundHit   = best;
 		}
 
 		protected virtual void UpdatePlayerHeight() {
