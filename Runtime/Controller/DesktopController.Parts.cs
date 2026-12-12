@@ -17,7 +17,7 @@ namespace Nox.Desktop.Runtime {
 	public partial class DesktopController {
 
 		[NoxPublic(NoxAccess.Method)]
-		public Camera GetCamera()
+		public UnityEngine.Camera GetCamera()
 			=> player.headCamera;
 
 		/// <summary>Colliders of the body: the capsule and the extras of the player (avatar parts, worn props).</summary>

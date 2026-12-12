@@ -6,6 +6,7 @@ using Nox.CCK.Nameplate;
 using Nox.CCK.Utils;
 using Nox.Controllers;
 using Nox.Desktop.Connectors;
+using Nox.Desktop.Menu;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -36,7 +37,7 @@ namespace Nox.Desktop.Runtime {
 
 		private float _currentZoom = 60f;
 
-		public DesktopMenuProvider Menu;
+		public ViewportMenu Menu;
 		public AvatarLoaderConnector avatarLoader;
 		public AvatarSyncConnector avatarSync;
 
