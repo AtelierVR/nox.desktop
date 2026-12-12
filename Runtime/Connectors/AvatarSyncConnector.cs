@@ -394,7 +394,7 @@ namespace Nox.Desktop.Connectors {
 		/// camera is the head part of the desktop controller (see <c>DesktopController.Parts</c>), so the avatar
 		/// rig writes into it after <see cref="LateUpdate"/>: placing it there is what the player actually sees.
 		/// </summary>
-		private void OnBeginCameraRendering(Camera camera) {
+		private void OnBeginCameraRendering(UnityEngine.Camera camera) {
 			if (camera == null || player == null || camera != player.headCamera)
 				return;
 
