@@ -10,6 +10,8 @@
         "Unity.InputSystem",
         "Nox.UI",
         "Nox.CCK.UI",
+        "Nox.Camera",
+        "Nox.CCK.Camera",
         "Nox.Players",
         "Nox.Entities",
         "Nox.Nameplate",
@@ -31,8 +33,7 @@
         "Nox.Assets",
         "Nox.CCK.Assets",
         "Nox.Interactions",
-        "Nox.CCK.Interactions"
-    ],
+        "Nox.CCK.Interactions"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

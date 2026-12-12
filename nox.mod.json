@@ -37,6 +37,12 @@
       "register": "git+https://github.com/AtelierVR/nox.ui.git"
     },
     {
+      "id": "camera",
+      "type": "depends",
+      "version": ">=1.0.0",
+      "register": "git+https://github.com/AtelierVR/nox.camera.git"
+    },
+    {
       "id": "avatar",
       "type": "depends",
       "version": ">=1.0.0",
@@ -83,6 +89,10 @@
     {
       "type": "after",
       "id": "ui"
+    },
+    {
+      "type": "after",
+      "id": "camera"
     },
     {
       "type": "after",
