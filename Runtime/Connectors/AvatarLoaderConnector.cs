@@ -93,7 +93,7 @@ namespace Nox.Desktop.Connectors {
 		/// </summary>
 		private void LoadSavedAvatar() {
 			var config = Config.Load();
-			var raw = config.Get<string>(new[] { "avatar", "id" });
+			var raw = config.Get<string>("avatar");
 
 			if (string.IsNullOrEmpty(raw))
 				return;
@@ -105,7 +105,7 @@ namespace Nox.Desktop.Connectors {
 			if (_runtime != null && identifier.Equals(_runtime.Identifier))
 				return;
 
-			SetAvatar(identifier, cachedHash: config.Get<string>(new[] { "avatar", "hash" })).Forget();
+			SetAvatar(identifier.WithHash(null), cachedHash: identifier.GetHash()).Forget();
 		}
 
 		public async UniTask<bool> SetAvatar(IRuntimeAvatar runtime) {
