@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using Cursor = Nox.KeyBindings.Cursor;
 using Logger = Nox.CCK.Utils.Logger;
 
 namespace Nox.Desktop.Connectors {
@@ -66,7 +67,8 @@ namespace Nox.Desktop.Connectors {
 		/// from turning on the moves of the mouse made over another window.
 		/// </summary>
 		public bool CanLook
-			=> CanPlay && Cursor.lockState == CursorLockMode.Locked;
+			=> CanPlay
+				&& Cursor.Locked;
 
 		private void Start() {
 			if (!player) {
@@ -79,7 +81,7 @@ namespace Nox.Desktop.Connectors {
 			DesktopInput.SetFocused(Application.isFocused);
 
 			// Lock cursor to center of screen for FPS-style look
-			Cursor.lockState = CursorLockMode.Locked;
+			Cursor.Lock();
 
 			// The camera keeps the rotation written in the scene until the mouse is moved vertically, which
 			// leaves it looking into the head of the avatar: apply the look rotation once, so the view starts
@@ -92,13 +94,6 @@ namespace Nox.Desktop.Connectors {
 			if (!player) return;
 
 			DesktopInput.SetFocused(Application.isFocused);
-
-#if UNITY_EDITOR
-			var mouse = Mouse.current;
-			if (CanPlay && Cursor.lockState != CursorLockMode.Locked
-				&& mouse != null && mouse.leftButton.wasPressedThisFrame)
-				Cursor.lockState = CursorLockMode.Locked;
-#endif
 
 			HandleMouseLook();
 			HandleJumpInput();
@@ -288,7 +283,7 @@ namespace Nox.Desktop.Connectors {
 
 #if !UNITY_EDITOR
 			if (hasFocus && CanPlay)
-				Cursor.lockState = CursorLockMode.Locked;
+				Cursor.Lock();
 #endif
 		}
 	}

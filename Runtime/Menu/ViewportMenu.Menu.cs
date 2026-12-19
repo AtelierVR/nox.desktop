@@ -4,6 +4,7 @@ using Nox.CCK.Utils;
 using Nox.Desktop.Runtime;
 using Nox.UI;
 using UnityEngine;
+using Cursor = Nox.KeyBindings.Cursor;
 using Keys = Nox.CCK.Nameplate.Constants;
 
 namespace Nox.Desktop.Menu {
@@ -43,13 +44,13 @@ namespace Nox.Desktop.Menu {
 			var anyOpen      = standardOpen || radialOpen;
 
 			if (radialOpen && !standardOpen) {
-				Cursor.lockState = CursorLockMode.None;
-				Cursor.visible   = false;
+				Cursor.LockState = CursorLockMode.None;
+				Cursor.Visible   = false;
 			} else {
-				Cursor.lockState = anyOpen
+				Cursor.LockState = anyOpen
 					? CursorLockMode.None
 					: CursorLockMode.Locked;
-				Cursor.visible   = standardOpen;
+				Cursor.Visible   = standardOpen;
 			}
 
 			if (ControllerLink != null)

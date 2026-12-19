@@ -4,6 +4,7 @@ using Nox.CCK.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using Cursor = Nox.KeyBindings.Cursor;
 
 namespace Nox.Desktop.Runtime.Interaction {
 	/// <summary>How a far object reaches the player once grabbed.</summary>
@@ -341,7 +342,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 			// With a locked cursor the pointer position is not meaningful for the UI: only guard against
 			// the menu (unlocked cursor) swallowing the click.
 			if (ignorePointerOverUi
-				&& Cursor.lockState != CursorLockMode.Locked
+				&& !Cursor.Locked
 				&& EventSystem.current
 				&& EventSystem.current.IsPointerOverGameObject())
 				return;

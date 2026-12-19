@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
+using Cursor = Nox.KeyBindings.Cursor;
 
 namespace Nox.Desktop.Runtime {
 	/// <summary>
@@ -19,8 +20,12 @@ namespace Nox.Desktop.Runtime {
 		public static bool Focused { get; private set; } = true;
 
 		/// <summary>Whether a menu is open or the window lost the focus: nothing the mouse drives runs.</summary>
-		public static bool Blocked
-			=> MenuOpen || !Focused;
+		public static bool Blocked {
+			get {
+				var focusClick = Cursor.FocusClick;
+				return MenuOpen || !Focused || focusClick;
+			}
+		}
 
 		/// <summary>Raised when <see cref="Blocked"/> changes: <c>true</c> when the input is suspended.</summary>
 		public static readonly UnityEvent<bool> OnBlockedChanged = new();
@@ -37,7 +42,7 @@ namespace Nox.Desktop.Runtime {
 
 		private static void Set(bool menuOpen, bool focused) {
 			var blocked = menuOpen || !focused;
-			var changed = Blocked != blocked;
+			var changed = (MenuOpen || !Focused) != blocked;
 
 			MenuOpen = menuOpen;
 			Focused  = focused;
