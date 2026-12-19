@@ -114,7 +114,9 @@ namespace Nox.Desktop.Runtime {
 				cancellationToken.ThrowIfCancellationRequested();
 
 				if (!await ControllerAPI.SetCurrent(desktop)) {
-					Logger.LogError("Failed to set Desktop proxy as current");						desktop.Menu.Dispose();					instance.Destroy();
+					Logger.LogError("Failed to set Desktop proxy as current");
+					desktop.Menu.Dispose();
+					instance.Destroy();
 					return false;
 				}
 			} catch (OperationCanceledException) {

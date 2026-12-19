@@ -1,4 +1,3 @@
-using System.Threading;
 using Cysharp.Threading.Tasks;
 using Nox.Avatars;
 using Nox.CCK.Mods.Cores;
@@ -13,11 +12,6 @@ using Nox.Users;
 namespace Nox.Desktop.Runtime {
 	public class Client : IClientModInitializer {
 		internal static IClientModCoreAPI CoreAPI;
-
-		private static CancellationTokenSource _lifetime;
-
-		internal static CancellationToken Lifetime
-			=> _lifetime?.Token ?? CancellationToken.None;
 
 		internal static IControllerAPI ControllerAPI
 			=> CoreAPI.ModAPI
@@ -66,21 +60,14 @@ namespace Nox.Desktop.Runtime {
 		public async UniTask OnInitializeClientAsync(IClientModCoreAPI api) {
 			CoreAPI = api;
 
-			_lifetime?.Cancel();
-			_lifetime = new CancellationTokenSource();
-
 			Keybindings.Rebind();
 			ControllerAPI.OnCurrentChanged.AddListener(OnCurrentControllerChanged);
 
-			await DesktopController.Make(Lifetime);
+			await DesktopController.Make(api.Lifetime);
 		}
 
 		public async UniTask OnDisposeClientAsync() {
 			ControllerAPI?.OnCurrentChanged.RemoveListener(OnCurrentControllerChanged);
-
-			var lifetime = _lifetime;
-			_lifetime = null;
-			lifetime?.Cancel();
 
 			if (ControllerAPI.Current is DesktopController)
 				await ControllerAPI.SetCurrent(null);
@@ -96,7 +83,7 @@ namespace Nox.Desktop.Runtime {
 			if (controller != null)
 				return;
 
-			DesktopController.Make(Lifetime).Forget();
+			DesktopController.Make(CoreAPI.Lifetime).Forget();
 		}
 	}
 }
