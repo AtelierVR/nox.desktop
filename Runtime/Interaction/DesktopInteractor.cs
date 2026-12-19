@@ -13,7 +13,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 	/// <see cref="Smooth"/> is 1): a scene saved before <see cref="None"/> existed keeps its mode.
 	/// </remarks>
 	public enum GrabPullMode {
-		/// <summary>Snaps in front of the player at once, like the default distance grab of AutoHand.</summary>
+		/// <summary>Snaps in front of the player at once.</summary>
 		Instant,
 
 		/// <summary>Travels to the hold distance at <c>pullSpeed</c>.</summary>
@@ -75,7 +75,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 		private bool ignorePointerOverUi = true;
 
 		[Header("Pull")]
-		[SerializeField, Tooltip("Instant: the object lands in front of the player at once (AutoHand default). Smooth: it travels at pullSpeed. None: it stays at the distance it was grabbed at and is never brought to the hand.")]
+		[SerializeField, Tooltip("Instant: the object lands in front of the player at once. Smooth: it travels at pullSpeed. None: it stays at the distance it was grabbed at and is never brought to the hand.")]
 		private GrabPullMode pullMode = GrabPullMode.Instant;
 
 		[SerializeField, Min(0f), Tooltip("Distance in front of the view the grabbed object settles at, in metres.")]
@@ -428,7 +428,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 				? _distance
 				: Mathf.Clamp(Mathf.Min(distance, holdDistance), minDistance, Reach);
 
-			// AutoHand grabs a distance object directly in the hand: the same happens here on the next
+			// A distance object goes directly into the hand: the same happens here on the next
 			// LateUpdate, the object jumping to the hold distance instead of travelling to it.
 			if (!_keepsDistance && pullMode == GrabPullMode.Instant)
 				_distance = _targetDistance;
