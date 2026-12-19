@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
+using Nox.Audio;
 using Nox.CCK.Interactions;
 using Nox.Interactions;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using Cursor = Nox.KeyBindings.Cursor;
 
 namespace Nox.Desktop.Runtime.Interaction {
 	[AddComponentMenu("Nox/Desktop/Interaction/Desktop Grabber")]
@@ -20,8 +23,14 @@ namespace Nox.Desktop.Runtime.Interaction {
 		[Header("Body")]
 		[SerializeField] private Collider[] bodyColliders = Array.Empty<Collider>();
 
+		private const string GRAB_SOUND = "ui:Audios/interaction/grab.wav";
+
+		private const string RELEASE_SOUND = "ui:Audios/interaction/release.wav";
+
 		private DesktopPlayer _owner;
 		private Transform _rayPoint;
+		private AudioClip _grabClip;
+		private AudioClip _releaseClip;
 		private IGrabbable _hovered;
 		private RaycastHit _hoverHit;
 		private float _distance = 2f;
@@ -86,6 +95,12 @@ namespace Nox.Desktop.Runtime.Interaction {
 
 			SetKind(GrabKind.Indirect);
 
+			OnGrabbedEvent.AddListener(OnGrabSound);
+			OnReleasedEvent.AddListener(OnReleaseSound);
+
+			LoadClip(GRAB_SOUND, clip => _grabClip = clip).Forget();
+			LoadClip(RELEASE_SOUND, clip => _releaseClip = clip).Forget();
+
 			TargetLayers = ray.layers;
 
 			var node = new GameObject($"{name} Grab Point");
@@ -112,7 +127,35 @@ namespace Nox.Desktop.Runtime.Interaction {
 
 			if (_rayPoint)
 				Destroy(_rayPoint.gameObject);
+
+			OnGrabbedEvent.RemoveListener(OnGrabSound);
+			OnReleasedEvent.RemoveListener(OnReleaseSound);
 		}
+
+		private void OnGrabSound(GrabberBase grabber, GrabbableBase grabbable)
+			=> PlaySound(_grabClip);
+
+		private void OnReleaseSound(GrabberBase grabber, GrabbableBase grabbable)
+			=> PlaySound(_releaseClip);
+
+		private static void PlaySound(AudioClip clip)
+			=> AudioAPI?.Play(
+				clip,
+				new AudioPlaybackOptions { Channel = "ui" }
+			);
+
+		private static async UniTaskVoid LoadClip(string resource, Action<AudioClip> store) {
+			var assets = Client.CoreAPI?.AssetAPI;
+			if (assets == null)
+				return;
+
+			store(await assets.GetAssetAsync<AudioClip>(resource));
+		}
+
+		private static IAudioAPI AudioAPI
+			=> Client.CoreAPI?.ModAPI
+				?.GetMod("audio")
+				?.GetInstance<IAudioAPI>();
 
 		private void LateUpdate() {
 			if (Time.frameCount - _viewFrame <= 1)
@@ -174,7 +217,7 @@ namespace Nox.Desktop.Runtime.Interaction {
 
 			if (!wantsGrab) return;
 
-			if (input.uiGate && Cursor.lockState != CursorLockMode.Locked && PointerOverUi()) return;
+			if (input.uiGate && !Cursor.Locked && PointerOverUi()) return;
 
 			GrabHovered();
 		}
