@@ -171,7 +171,7 @@ namespace Nox.Desktop.Menu {
 		}
 
 		private void OnEnable() {
-			BeforeRender.Subscribe(RenderCamera);
+			BeforeRender.Subscribe(RenderCamera, BeforeRenderPhase.Draw);
 			CameraChop.RegisterCamera(_cameraView);
 		}
 
